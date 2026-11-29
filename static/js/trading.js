@@ -179,6 +179,7 @@ let tradeLines = [];
 function refreshTradeVisuals() {
   for (const l of tradeLines) candle.removePriceLine(l);
   tradeLines = [];
+  if (document.body.classList.contains('hide-positions')) { candle.setMarkers([]); return; }
   for (const p of S.trades.filter(isActive)) {
     const lbl = `#${p.id} ${p.side.toUpperCase()}${p.status === 'pending' ? ' ' + p.otype.toUpperCase() : ''} ${p.lots}`;
     const at = p.status === 'pending' ? p.price : p.entry;

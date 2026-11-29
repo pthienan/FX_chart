@@ -54,6 +54,19 @@ main { flex: 1; display: flex; min-height: 0; }
   border-right: 1px solid #2a2e39; background: #171b26; overflow-y: auto; }
 #drawbar button { width: 32px; height: 30px; padding: 0; font-size: 13px; }
 #drawbar hr { width: 26px; border: 0; border-top: 1px solid #2a2e39; margin: 4px 0; }
+#eye-wrap { margin-top: auto; }
+#btn-eye { display: flex; align-items: center; justify-content: center; }
+#btn-eye.active { color: #fff; border-color: #2962ff; }
+#eye-menu { position: fixed; z-index: 40; min-width: 210px; padding: 4px; background: #1e222d;
+  border: 1px solid #2a2e39; border-radius: 6px; box-shadow: 0 8px 24px #000a; }
+#eye-menu button { display: block; width: 100%; height: auto; text-align: left; padding: 8px 12px;
+  background: transparent; border-color: transparent; font-size: 13px; }
+#eye-menu button:hover { background: #2a2e39; }
+#eye-menu button.on::before { content: '✓ '; color: #2962ff; }
+body.hide-indicators #panes,
+body.hide-indicators #legend-ind,
+body.hide-indicators .pane-legend,
+body.hide-drawings #draw-props { display: none; }
 
 #charts { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; touch-action: none; }
 #chart-wrap { flex: 1; position: relative; min-height: 0; background: #131722; }
@@ -101,8 +114,10 @@ body.hide-ind-legend .pane-legend { display: none; }
 .pane-draw { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 #panes.cur-ns .pane-chart, #panes.cur-ns .pane-chart * { cursor: ns-resize !important; }
 #panes.cur-draw .pane-chart, #panes.cur-draw .pane-chart * { cursor: crosshair !important; }
-.price-plus { position: absolute; z-index: 7; box-sizing: border-box; width: 22px; height: 22px; padding: 0; border-radius: 50%;
-  font-size: 16px; line-height: 20px; background: #2a2e39; color: #d1d4dc; border: 1px solid #434651; }
+.price-plus { position: absolute; z-index: 7; box-sizing: border-box; width: 22px; height: 22px; margin: 0; padding: 0;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center; line-height: 0; font-size: 0;
+  background: #2a2e39; color: #d1d4dc; border: 1px solid #434651; }
+.price-plus svg { display: block; width: 12px; height: 12px; flex: none; }
 .price-plus:hover, .price-plus.open { background: #2962ff; border-color: #2962ff; color: #fff; }
 #price-plus-menu { position: fixed; z-index: 40; min-width: 250px; padding: 4px; background: #1e222d;
   border: 1px solid #2a2e39; border-radius: 6px; box-shadow: 0 8px 24px #000a; }
@@ -163,7 +178,9 @@ td.sell { color: #ef5350; font-weight: 600; }
   font: 12px/1.45 ui-monospace, Consolas, monospace; background: #131722; color: #d1d4dc; }
 #ind-src-err { white-space: pre-wrap; }
 .pine-draw { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
-.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #2a2e39; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #2a2e39;
+  cursor: grab; touch-action: none; user-select: none; }
+.modal-head.dragging { cursor: grabbing; }
 .modal-head b { font-size: 14px; }
 #modal-body { padding: 10px 12px; overflow-y: auto; }
 .ind-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-radius: 4px; cursor: pointer; }

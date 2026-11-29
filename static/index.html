@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#131722">
 <title>FX Lab</title>
-<link rel="stylesheet" href="/static/style.css?v=9">
+<link rel="stylesheet" href="/static/style.css?v=12">
 </head>
 <body>
 <header id="toolbar">
@@ -54,12 +54,20 @@
     <button data-tool="measure" title="Đo giá / thời gian (click 2 điểm)">⇔</button>
     <button data-tool="icon" title="Icon: mở bảng biểu tượng, chọn một cái rồi click lên chart">★</button>
     <hr>
-    <button id="btn-magnet" title="Nam châm: bám vào O/H/L/C của nến">🧲</button>
-    <button id="btn-keep-tool" title="Giữ công cụ sau khi vẽ (vẽ liên tục)">🔒</button>
-    <hr>
     <button id="undo-draw" title="Lùi 1 bước (Ctrl+Z)" disabled>↶</button>
     <button id="redo-draw" title="Tiến 1 bước (Ctrl+Y)" disabled>↷</button>
     <button id="clear-draw" title="Xóa tất cả hình vẽ">🗑</button>
+    <div id="eye-wrap">
+      <div id="eye-menu" class="hidden">
+        <button type="button" data-hide="draw">Ẩn hình vẽ</button>
+        <button type="button" data-hide="ind">Ẩn indicator</button>
+        <button type="button" data-hide="pos">Ẩn lệnh và lệnh chờ</button>
+        <button type="button" data-hide="all">Ẩn tất cả</button>
+      </div>
+      <button type="button" id="btn-eye" title="Ẩn hình vẽ, indicator, lệnh">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
   </nav>
 
   <section id="charts">
@@ -127,10 +135,10 @@
 <script src="/static/lightweight-charts.js"></script>
 <script src="/static/js/core.js"></script>
 <script src="/static/js/pine.js?v=10"></script>
-<script src="/static/js/indicators.js?v=12"></script>
-<script src="/static/js/drawings.js?v=10"></script>
-<script src="/static/js/trading.js"></script>
+<script src="/static/js/indicators.js?v=17"></script>
+<script src="/static/js/drawings.js?v=19"></script>
+<script src="/static/js/trading.js?v=7"></script>
 <script src="/static/js/account.js"></script>
-<script src="/static/js/main.js?v=3"></script>
+<script src="/static/js/main.js?v=4"></script>
 </body>
 </html>

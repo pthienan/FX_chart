@@ -55,6 +55,7 @@ const Draw = (() => {
   ];
   const POS = {
     width: 1, tpColor: '#26a69a', slColor: '#ef5350', fillOpacity: 22, alwaysStats: false, outcome: true,
+    textColor: '#ffffff', textSize: 12,
   };
   const TEXT = { text: '', textColor: '#d1d4dc', textSize: 12 };
   const TYPE_DEF = {
@@ -65,7 +66,7 @@ const Draw = (() => {
       color: '#9c27b0', width: 1, style: 'solid', fill: true, fillColor: '#9c27b0', fillOpacity: 20,
       extLeft: false, extend: false, ...TEXT, textPos: 'top',
     },
-    fib: { color: '#787b86', width: 1 },
+    fib: { color: '#787b86', width: 1, textSize: 11, textColor: '#d1d4dc', textOwn: false },
     long: POS, short: POS,
     icon: { color: '#2962ff', icon: 'arrowUp', size: 28 },
   };
@@ -251,10 +252,10 @@ const Draw = (() => {
     ctx.fillStyle = THEME.bg; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  function label(str, x, y, color, align = 'left', bg = null) {
-    ctx.font = FONT; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  function label(str, x, y, color, align = 'left', bg = null, size = 11) {
+    ctx.font = `${size}px ${FONT_FAMILY}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
     if (bg) {
-      const w = ctx.measureText(str).width + 10, h = 18;
+      const w = ctx.measureText(str).width + Math.max(10, Math.round(size * 0.8)), h = size + 7;
       const bx = align === 'left' ? x - 5 : align === 'right' ? x - w + 5 : x - w / 2;
       ctx.fillStyle = bg;
       ctx.beginPath();
@@ -475,6 +476,7 @@ const Draw = (() => {
     return null;
   }
   function hitTest(x, y) {
+    if (document.body.classList.contains('hide-drawings')) return null;
     const order = [...S.drawings].reverse().filter((d) => !d.pane);
     for (const d of order) for (const h of handles(d)) if (Math.hypot(h.x - x, h.y - y) <= HIT + 2) return { d, h: h.id };
     for (const d of order) { const e = posEdgeHit(d, x, y); if (e) return { d, h: e }; }
@@ -496,7 +498,7 @@ const Draw = (() => {
         if (opt(d, 'stats')) {
           const pips = (d.pts[1].p - d.pts[0].p) / S.pip, pct = ((d.pts[1].p - d.pts[0].p) / d.pts[0].p) * 100;
           const nb = Math.round(timeToLogical(d.pts[1].t) - timeToLogical(d.pts[0].t));
-          label(`${sign(pips)} pip (${sign(pct, 2)}%) · ${nb} nến`, g.b.x + 8, g.b.y + 14, '#fff', 'left', '#1e222dcc');
+          label(`${sign(pips)} pip (${sign(pct, 2)}%) · ${nb} nến`, g.b.x + 8, g.b.y + 14, opt(d, 'textColor'), 'left', '#1e222dcc', opt(d, 'textSize') || 12);
         }
         userText(d, (g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2 - 6, 'center');
         if (active) { handle(g.a.x, g.a.y, col); handle(g.b.x, g.b.y, col); }
@@ -553,7 +555,7 @@ const Draw = (() => {
           if (L.y == null) continue;
           line(xl, L.y, xr, L.y, L.c, widthOf(d));
           const txt = showL && showP ? `${L.l} (${fmtPrice(L.price)})` : showL ? `${L.l}` : showP ? fmtPrice(L.price) : '';
-          if (txt) label(txt, Math.max(xl, 0) + 4, L.y - 8, L.c);
+          if (txt) label(txt, Math.max(xl, 0) + 4, L.y - 8, opt(d, 'textOwn') ? opt(d, 'textColor') : L.c, 'left', null, opt(d, 'textSize') || 11);
         }
         if (d.trend !== false) line(a.x, a.y, b.x, b.y, col, 1, [4, 4]);
         if (active) { handle(a.x, a.y, col); handle(b.x, b.y, col); }
@@ -577,13 +579,14 @@ const Draw = (() => {
           }
         }
         const cx = (g.L + g.R) / 2, up = (a, b) => (a < b ? -1 : 1);
+        const tCol = opt(d, 'textColor'), tSize = opt(d, 'textSize') || 12, nudge = Math.round(tSize * 0.5 + 6);
         if (active || opt(d, 'alwaysStats')) {
           const pctT = Math.abs(d.tp - st.e) / st.e * 100, pctS = Math.abs(st.e - d.sl) / st.e * 100;
-          label(`Target: ${st.tpPips.toFixed(1)} pip (${pctT.toFixed(2)}%) · ${money(st.reward)}`, cx, g.yt + 12 * up(g.yt, g.ye), '#fff', 'center', tpC);
-          label(`Stop: ${st.slPips.toFixed(1)} pip (${pctS.toFixed(2)}%) · ${money(st.risk)}`, cx, g.ys + 12 * up(g.ys, g.ye), '#fff', 'center', slC);
-          label(`${d.type === 'long' ? 'Long' : 'Short'} · R:R ${st.rr.toFixed(2)} · ${st.lots.toFixed(2)} lot`, cx, g.ye, '#fff', 'center', '#2a2e39');
+          label(`Target: ${st.tpPips.toFixed(1)} pip (${pctT.toFixed(2)}%) · ${money(st.reward)}`, cx, g.yt + nudge * up(g.yt, g.ye), tCol, 'center', tpC, tSize);
+          label(`Stop: ${st.slPips.toFixed(1)} pip (${pctS.toFixed(2)}%) · ${money(st.risk)}`, cx, g.ys + nudge * up(g.ys, g.ye), tCol, 'center', slC, tSize);
+          label(`${d.type === 'long' ? 'Long' : 'Short'} · R:R ${st.rr.toFixed(2)} · ${st.lots.toFixed(2)} lot`, cx, g.ye, tCol, 'center', '#2a2e39', tSize);
         } else {
-          label(`R:R ${st.rr.toFixed(2)}`, cx, g.ye, '#d1d4dc', 'center', '#1e222dcc');
+          label(`R:R ${st.rr.toFixed(2)}`, cx, g.ye, tCol, 'center', '#1e222dcc', tSize);
         }
         if (active) for (const h of handles(d)) handle(h.x, h.y, h.id === 'tp' ? tpC : h.id === 'sl' ? slC : '#d1d4dc');
         break;
@@ -649,6 +652,14 @@ const Draw = (() => {
   function samePane(a, b) { return Number(a) === Number(b); }
 
   function paintPaneLines() {
+    if (document.body.classList.contains('hide-drawings')) {
+      for (const [id, rec] of panePriceLines) {
+        try { rec.series.removePriceLine(rec.line); } catch (e) { /* series đã bỏ */ }
+        panePriceLines.delete(id);
+      }
+      document.querySelectorAll('.pane-draw').forEach((c) => c.remove());
+      return;
+    }
     const hosts = Ind.paneHosts ? Ind.paneHosts() : [];
     const dpr = window.devicePixelRatio || 1;
     const alive = new Set();
@@ -698,7 +709,12 @@ const Draw = (() => {
             g.fillText(label, pw - 4, y - 2);
           }
           const txt = opt(d, 'text');
-          if (txt) { g.font = FONT; g.fillStyle = opt(d, 'textColor') || '#d1d4dc'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(txt, 8, y - 2); }
+          if (txt) {
+            g.font = `${opt(d, 'textSize') || 12}px ${FONT_FAMILY}`;
+            g.fillStyle = opt(d, 'textColor') || '#d1d4dc';
+            g.textAlign = 'left'; g.textBaseline = 'bottom';
+            g.fillText(txt, 8, y - 2);
+          }
           if (shapeActive(d)) {
             g.fillStyle = THEME.bg; g.strokeStyle = col; g.lineWidth = 1.5;
             g.beginPath(); g.arc(pw / 2, y, 4.5, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -724,14 +740,19 @@ const Draw = (() => {
     }
     if (!S.bars.length) return;
     const pw = paneW(), ph = paneH();
-    ctxU.save();
-    ctxU.beginPath(); ctxU.rect(0, 0, pw, ph); ctxU.clip();
-    Ind.paintUnder(ctxU, pw, ph);
-    if (Ind.paintPanes) Ind.paintPanes();
-    ctxU.restore();
-    const shapes = [...S.drawings, pending, measure].filter((d) => d && !d.pane);
+    const hideInd = document.body.classList.contains('hide-indicators');
+    const hideDraw = document.body.classList.contains('hide-drawings');
+    if (!hideInd) {
+      ctxU.save();
+      ctxU.beginPath(); ctxU.rect(0, 0, pw, ph); ctxU.clip();
+      Ind.paintUnder(ctxU, pw, ph);
+      if (Ind.paintPanes) Ind.paintPanes();
+      ctxU.restore();
+    }
+    const shapes = hideDraw ? [] : [...S.drawings, pending, measure].filter((d) => d && !d.pane);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, pw, ph); ctx.clip();
+    if (!hideInd && Ind.paintOver) Ind.paintOver(ctx, pw, ph);
     for (const d of shapes) drawShape(d, pw, ph);
     ctx.restore();
     for (const d of shapes) axisLabels(d, pw, ph);
@@ -804,7 +825,10 @@ const Draw = (() => {
   }
 
   $('draw-props').addEventListener('input', (e) => {
-    if (e.target.dataset.a === 'color' && sel) { sel.color = e.target.value; dirty(); saveSoon(); }
+    if (e.target.dataset.a === 'color' && sel) {
+      sel.color = e.target.value;
+      dirty(); saveSoon();
+    }
   });
   $('draw-props').addEventListener('change', (e) => {
     if (e.target.dataset.a === 'width' && sel) {
@@ -850,7 +874,8 @@ const Draw = (() => {
   const POS_SPEC = [
     ['Kiểu', [['tpColor', 'color', 'Màu vùng TP'], ['slColor', 'color', 'Màu vùng SL'], ['fillOpacity', 'pct', 'Độ đậm vùng (%)'],
       ['width', 'width', 'Độ dày đường Entry'], ['alwaysStats', 'bool', 'Luôn hiện đầy đủ thông số'], ['outcome', 'bool', 'Hiện đường kết quả (chạm TP/SL)']]],
-    ['Tọa độ', 'pos'],
+    ['Chữ', [F.textColor, F.textSize]],
+    ['', 'pos'],
   ];
   const SPEC = {
     trend: [['Kiểu', [F.color, F.width, F.style, F.extLeft, F.extend, ['stats', 'bool', 'Hiện thống kê (pip, %, số nến)']]],
@@ -867,7 +892,7 @@ const Draw = (() => {
     icon: [['Biểu tượng', 'icons'], ['Kiểu', [['color', 'color', 'Màu'], ['size', 'px', 'Cỡ', ICON_SIZES]]]],
   };
   const STYLE_NAMES = { solid: 'Liền', dashed: 'Nét đứt', dotted: 'Chấm' };
-  const SIZES = [10, 11, 12, 14, 16, 20, 24, 28];
+  const SIZES = [8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28];
 
   function control([k, type, , extra], v) {
     const opts = (o, cur) => Object.entries(o).map(([val, txt]) => `<option value="${val}"${String(val) === String(cur) ? ' selected' : ''}>${txt}</option>`).join('');
@@ -887,12 +912,79 @@ const Draw = (() => {
     const id = cur || placeIcon || 'arrowUp';
     return `<div class="icon-catalog"><div class="icon-pop-label">Icons</div>${iconButtons(ICONS.map((ic) => ic.id), id)}${iconCatalog(id)}<input type="hidden" data-k="icon" value="${esc(id)}"></div>`;
   }
+  const mintick = () => 10 ** -S.digits;
+  // Profit is above entry on a long and below it on a short. Stop is the other side. Ticks are that distance.
+  function levelSign(side, long) { return side === 'tp' ? (long ? 1 : -1) : (long ? -1 : 1); }
+  function levelTicks(entry, price, side, long) {
+    return Math.round((price - entry) * levelSign(side, long) / mintick());
+  }
+  function levelPrice(entry, ticks, side, long) {
+    return round(entry + levelSign(side, long) * Math.max(1, Math.round(ticks)) * mintick());
+  }
   function coordRows(d, kind) {
     const step = S.pip / 10;
     const row = (k, txt, v) => `<label>${txt}</label><input type="number" step="${step}" data-c="${k}" value="${fmtPrice(v)}">`;
-    if (kind === 'pos') return row('entry', 'Giá Entry', d.pts[0].p) + row('tp', 'Giá TP', d.tp) + row('sl', 'Giá SL', d.sl);
+    if (kind === 'pos') {
+      const long = d.type === 'long', e = d.pts[0].p, tick = mintick();
+      const price = (k, v) => `<label>Giá</label><input type="number" step="${tick}" data-c="${k}" value="${fmtPrice(v)}">`;
+      const ticks = (k, v) => `<label>Ticks</label><input type="number" min="1" step="1" data-c="${k}" value="${Math.max(1, v)}" title="1 tick = ${tick}">`;
+      const head = (t) => `<div class="ind-group">${t}</div>`;
+      return `<label>Giá Entry</label><input type="number" step="${tick}" data-c="entry" value="${fmtPrice(e)}">` +
+        head('Profit level') + ticks('tpTicks', levelTicks(e, d.tp, 'tp', long)) + price('tp', d.tp) +
+        head('Stop level') + ticks('slTicks', levelTicks(e, d.sl, 'sl', long)) + price('sl', d.sl);
+    }
     if (d.pts.length === 1) return row('p0', 'Giá', d.pts[0].p);
     return row('p0', 'Giá điểm 1', d.pts[0].p) + row('p1', 'Giá điểm 2', d.pts[1].p);
+  }
+  function bindPosLevels(body, d) {
+    if (d.type !== 'long' && d.type !== 'short') return;
+    const long = d.type === 'long';
+    const q = (k) => body.querySelector(`[data-c="${k}"]`);
+    const entry = q('entry'), tp = q('tp'), sl = q('sl'), tpT = q('tpTicks'), slT = q('slTicks');
+    if (!entry) return;
+    const n = (el) => parseFloat(el.value);
+    const writePrice = (el, side, ticks) => {
+      const e = n(entry);
+      if (!Number.isFinite(e) || !Number.isFinite(ticks)) return;
+      el.value = fmtPrice(levelPrice(e, ticks, side, long));
+    };
+    const writeTicks = (el, side, price) => {
+      const e = n(entry);
+      if (!Number.isFinite(e) || !Number.isFinite(price)) return;
+      el.value = String(levelTicks(e, price, side, long));
+    };
+    tpT.addEventListener('input', () => writePrice(tp, 'tp', n(tpT)));
+    slT.addEventListener('input', () => writePrice(sl, 'sl', n(slT)));
+    tp.addEventListener('input', () => writeTicks(tpT, 'tp', n(tp)));
+    sl.addEventListener('input', () => writeTicks(slT, 'sl', n(sl)));
+    entry.addEventListener('input', () => {
+      writePrice(tp, 'tp', n(tpT));
+      writePrice(sl, 'sl', n(slT));
+    });
+    const snap = (ticksEl, priceEl, side) => {
+      let t = Math.round(n(ticksEl));
+      if (!Number.isFinite(t) || t < 1) t = 1;
+      ticksEl.value = String(t);
+      writePrice(priceEl, side, t);
+    };
+    tpT.addEventListener('blur', () => snap(tpT, tp, 'tp'));
+    slT.addEventListener('blur', () => snap(slT, sl, 'sl'));
+    const snapPrice = (ticksEl, priceEl, side) => {
+      const e = n(entry), p = n(priceEl);
+      if (!Number.isFinite(e) || !Number.isFinite(p)) return;
+      let t = levelTicks(e, p, side, long);
+      if (t < 1) t = 1;
+      ticksEl.value = String(t);
+      priceEl.value = fmtPrice(levelPrice(e, t, side, long));
+    };
+    tp.addEventListener('blur', () => snapPrice(tpT, tp, 'tp'));
+    sl.addEventListener('blur', () => snapPrice(slT, sl, 'sl'));
+    entry.addEventListener('blur', () => {
+      if (!Number.isFinite(n(entry))) return;
+      entry.value = fmtPrice(n(entry));
+      snap(tpT, tp, 'tp');
+      snap(slT, sl, 'sl');
+    });
   }
   function readStyle(body) {
     const v = {};
@@ -908,7 +1000,7 @@ const Draw = (() => {
   function applyCoords(d, body) {
     const c = {};
     body.querySelectorAll('[data-c]').forEach((el) => { c[el.dataset.c] = parseFloat(el.value); });
-    if (Object.values(c).some((x) => !Number.isFinite(x))) return 'Giá không hợp lệ.';
+    if (['entry', 'tp', 'sl', 'p0', 'p1'].some((k) => c[k] != null && !Number.isFinite(c[k]))) return 'Giá không hợp lệ.';
     if (c.entry != null) {
       const long = d.type === 'long';
       if (long ? !(c.sl < c.entry && c.entry < c.tp) : !(c.tp < c.entry && c.entry < c.sl)) {
@@ -927,7 +1019,7 @@ const Draw = (() => {
     const spec = SPEC[d.type];
     if (!spec) return;
     const render = (vals) => {
-      const html = spec.map(([title, fields]) => `<div class="ind-group">${title}</div>` + (typeof fields === 'string'
+      const html = spec.map(([title, fields]) => (title ? `<div class="ind-group">${title}</div>` : '') + (typeof fields === 'string'
         ? (fields === 'icons' ? iconPicker(vals.icon) : coordRows(d, fields))
         : fields.map((f) => `<label>${f[2]}</label>${control(f, vals[f[0]])}`).join(''))).join('');
       openModal(`${NAMES[d.type]} · Cài đặt`, `<div class="ind-form">${html}</div>
@@ -939,6 +1031,7 @@ const Draw = (() => {
         </div>`);
       const body = $('modal-body');
       $('ds-cancel').onclick = closeModal;
+      bindPosLevels(body, d);
       body.querySelectorAll('[data-pick]').forEach((btn) => {
         btn.onclick = () => {
           const hid = body.querySelector('[data-k="icon"]');
@@ -980,6 +1073,8 @@ const Draw = (() => {
         <div><label>Kéo dài</label> <select data-f="ext">${Object.entries(EXT).map(([k, v]) => `<option value="${k}"${k === o.ext ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
         <div>${chk('fill', o.fill, 'Tô nền')}</div>
         <div>${chk('showLevel', o.showLevel, 'Hiện mức')} ${chk('showPrice', o.showPrice, 'Hiện giá')}</div>
+        <div><label>Cỡ chữ</label> <select data-f="textSize">${SIZES.map((n) => `<option value="${n}"${n === (o.textSize || 11) ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div>${chk('textOwn', o.textOwn, 'Màu chữ riêng')} <input type="color" class="sw" data-f="textColor" value="${o.textColor || '#d1d4dc'}"></div>
         <div>${chk('useOne', !!o.oneColor, 'Dùng một màu')} <input type="color" class="sw" data-f="oneColor" value="${o.oneColor || '#2962ff'}"></div>
       </div>
       <div class="fib-levels">${levels}</div>
@@ -1000,6 +1095,7 @@ const Draw = (() => {
       trend: f('trend').checked, fill: f('fill').checked, showLevel: f('showLevel').checked, showPrice: f('showPrice').checked,
       ext: f('ext').value, oneColor: f('useOne').checked ? f('oneColor').value : null,
       color: f('color').value, width: +f('width').value,
+      textSize: +f('textSize').value || 11, textColor: f('textColor').value, textOwn: f('textOwn').checked,
     };
   }
   function openFibSettings(d) {
@@ -1007,6 +1103,7 @@ const Draw = (() => {
     const o = JSON.parse(JSON.stringify({
       levels: cur.levels, trend: cur.trend !== false, fill: cur.fill !== false,
       showLevel: cur.showLevel !== false, showPrice: cur.showPrice !== false, ext: fibExt(cur), oneColor: cur.oneColor || null,
+      textSize: cur.textSize || 11, textColor: cur.textColor || '#d1d4dc', textOwn: !!cur.textOwn,
     }));
     const render = (opts, col, width) => {
       openModal('Fib Retracement · Cài đặt', fibForm(opts, col, width));
@@ -1121,7 +1218,7 @@ const Draw = (() => {
   }
 
   function hitPaneLine(hit) {
-    if (!hit || !hit.series) return null;
+    if (document.body.classList.contains('hide-drawings') || !hit || !hit.series) return null;
     for (const d of [...S.drawings].reverse()) {
       if (d.type !== 'hline' || !samePane(d.pane, hit.uid)) continue;
       const y = hit.series.priceToCoordinate(d.pts[0].p);
@@ -1348,8 +1445,8 @@ const Draw = (() => {
     plusTarget = { price, paneUid, digits };
     btn._price = price;
     // TradingView puts the + on the chart, just left of the price scale, so the price itself stays clickable.
-    btn.style.left = Math.max(0, plotEdge(hostChart, parent) - 22 - 6) + 'px';
-    btn.style.top = Math.max(0, y - 11) + 'px';
+    btn.style.left = Math.round(Math.max(0, plotEdge(hostChart, parent) - 22 - 6)) + 'px';
+    btn.style.top = Math.round(Math.max(0, y - 11)) + 'px';
     btn.classList.remove('hidden');
     return true;
   }
@@ -1358,7 +1455,7 @@ const Draw = (() => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'price-plus hidden';
-    btn.textContent = '+';
+    btn.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 1h2v4h4v2H7v4H5V7H1V5h4V1z"/></svg>';
     btn.title = 'Vẽ đường ngang tại mức này';
     parent.appendChild(btn);
     const boxOf = () => (parent.querySelector('.pane-chart, #chart') || parent).getBoundingClientRect();

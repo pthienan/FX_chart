@@ -42,11 +42,62 @@ $('tfs').addEventListener('click', (e) => {
 document.addEventListener('mousedown', (e) => { if (!e.target.closest('#tfs')) $('tf-menu').classList.add('hidden'); });
 document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => Draw.setTool(b.dataset.tool)));
 $('btn-indicators').addEventListener('click', () => Ind.openPicker());
-$('btn-magnet').addEventListener('click', (e) => e.currentTarget.classList.toggle('active', Draw.toggleMagnet()));
-$('btn-keep-tool').addEventListener('click', (e) => e.currentTarget.classList.toggle('active', Draw.toggleKeep()));
 $('undo-draw').addEventListener('click', () => Draw.undo());
 $('redo-draw').addEventListener('click', () => Draw.redo());
 $('clear-draw').addEventListener('click', () => { if (S.drawings.length && confirm('Xóa tất cả hình vẽ?')) Draw.clear(); });
+
+const HIDE_KEY = 'fxlab_layers';
+function readLayers() {
+  try {
+    const o = JSON.parse(localStorage.getItem(HIDE_KEY) || '{}');
+    return { draw: !!o.draw, ind: !!o.ind, pos: !!o.pos };
+  } catch (e) { return { draw: false, ind: false, pos: false }; }
+}
+function placeEyeMenu() {
+  const menu = $('eye-menu');
+  const r = $('btn-eye').getBoundingClientRect();
+  const top = Math.max(8, Math.round(r.bottom - menu.offsetHeight));
+  menu.style.left = Math.round(r.right + 6) + 'px';
+  menu.style.top = top + 'px';
+}
+function applyLayers(st) {
+  document.body.classList.toggle('hide-drawings', st.draw);
+  document.body.classList.toggle('hide-indicators', st.ind);
+  document.body.classList.toggle('hide-positions', st.pos);
+  if (window.Ind && Ind.setChartsHidden) Ind.setChartsHidden(st.ind);
+  if (window.Draw && Draw.dirty) Draw.dirty();
+  if (typeof refreshTradeVisuals === 'function') refreshTradeVisuals();
+  $('btn-eye').classList.toggle('active', st.draw || st.ind || st.pos);
+  for (const key of ['draw', 'ind', 'pos']) {
+    const b = $('eye-menu').querySelector(`[data-hide="${key}"]`);
+    if (b) b.classList.toggle('on', st[key]);
+  }
+}
+function saveLayers(st) {
+  localStorage.setItem(HIDE_KEY, JSON.stringify(st));
+  if (window.Account) Account.touch();
+  applyLayers(st);
+}
+applyLayers(readLayers());
+$('btn-eye').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = $('eye-menu');
+  const willOpen = menu.classList.contains('hidden');
+  menu.classList.toggle('hidden');
+  if (willOpen) placeEyeMenu();
+});
+$('eye-menu').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-hide]');
+  if (!b) return;
+  e.stopPropagation();
+  const st = readLayers();
+  if (b.dataset.hide === 'all') {
+    const on = !(st.draw && st.ind && st.pos);
+    st.draw = st.ind = st.pos = on;
+  } else st[b.dataset.hide] = !st[b.dataset.hide];
+  saveLayers(st);
+});
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#eye-wrap')) $('eye-menu').classList.add('hidden'); });
 $('btn-goto').addEventListener('click', gotoDate);
 $('btn-back').addEventListener('click', stepBack);
 $('btn-next').addEventListener('click', stepForward);

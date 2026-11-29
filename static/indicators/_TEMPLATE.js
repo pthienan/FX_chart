@@ -23,6 +23,7 @@
 //                 Thêm khóa barColor: mảng màu '#rrggbb' | null để tô màu nến (giống barcolor() của Pine).
 //                 Có thể trả thêm dữ liệu tùy ý, hàm draw() đọc lại qua h.res.
 //   draw(ctx, h) : (tùy chọn) tự vẽ lên canvas NẰM DƯỚI nến — dùng cho fill giữa 2 đường, hộp phiên, nhãn, đường dọc...
+//   drawOver(ctx, h) : giống draw(), nhưng vẽ ĐÈ LÊN nến. Dùng cho zigzag và nhãn cần đọc rõ.
 //                 h.x(i) / h.y(giá) đổi chỉ số nến / giá ra pixel; h.from..h.to = các nến đang thấy (đã giới hạn < h.end)
 //                 h.end = số nến đã hiện (replay) — KHÔNG đọc bars[i] với i >= h.end để không lộ tương lai
 //                 h.fillBetween(mảngA, mảngB, màu)  h.text(chữ, x, y, màu, align, baseline, font)  h.hexA('#rrggbb', alpha)

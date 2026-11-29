@@ -174,9 +174,17 @@ FX.saveUserScripts = function saveUserScripts(list) {
 };
 
 // ---------------------------------------------------------------- modal (shared with other modules)
+function resetModalPos() {
+  const box = document.querySelector('.modal-box');
+  box.style.position = '';
+  box.style.left = '';
+  box.style.top = '';
+  box.style.margin = '';
+}
 function openModal(title, html) {
   $('modal-title').textContent = title;
   $('modal-body').innerHTML = html;
+  resetModalPos();
   document.querySelector('.modal-box').classList.toggle('wide', title === 'Thêm Indicator');
   $('modal').classList.remove('hidden');
 }
@@ -184,9 +192,36 @@ function closeModal() {
   $('modal').classList.add('hidden');
   $('modal-body').innerHTML = '';
   document.querySelector('.modal-box').classList.remove('wide');
+  resetModalPos();
 }
 $('modal-close').addEventListener('click', closeModal);
 $('modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
+(() => {
+  const head = document.querySelector('.modal-head');
+  const box = document.querySelector('.modal-box');
+  let drag = null;
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const r = box.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top };
+    head.classList.add('dragging');
+    head.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const w = box.offsetWidth, h = 48;
+    const left = Math.min(window.innerWidth - 80, Math.max(80 - w, drag.l + e.clientX - drag.x));
+    const top = Math.min(window.innerHeight - h, Math.max(0, drag.t + e.clientY - drag.y));
+    box.style.position = 'absolute';
+    box.style.margin = '0';
+    box.style.left = left + 'px';
+    box.style.top = top + 'px';
+  });
+  const end = () => { drag = null; head.classList.remove('dragging'); };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+})();
 
 // ---------------------------------------------------------------- runtime
 const Ind = (() => {
@@ -274,6 +309,10 @@ const Ind = (() => {
     const c = LightweightCharts.createChart(el.querySelector('.pane-chart'), chartOptions({
       rightPriceScale: { borderColor: THEME.border, minimumWidth: 80, scaleMargins: { top: 0.08, bottom: 0.08 } },
       timeScale: { visible: false, rightOffset: 8 },
+      crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal,
+        horzLine: { visible: false, labelVisible: false },
+      },
     }));
     const handler = (range) => syncFrom(c, range);
     c.timeScale().subscribeVisibleLogicalRangeChange(handler);
@@ -289,7 +328,7 @@ const Ind = (() => {
     const prec = precisionOf(r);
     const opts = {
       color: plotColor(r, pl), priceLineVisible: false, lastValueVisible: !!(r.pane && isMain),
-      visible: r.inst.visible !== false,
+      visible: r.inst.visible !== false && !document.body.classList.contains('hide-indicators'),
       priceFormat: { type: 'price', precision: prec, minMove: 10 ** -prec },
     };
     if (r.pane && isMain) {
@@ -615,6 +654,28 @@ const Ind = (() => {
     const id = r.def.plots[0] && r.def.plots[0].id;
     return (id && r.series[id]) || Object.values(r.series)[0] || null;
   }
+  // Series handle for setCrosshairPosition: the oscillator line, not a level.
+  function valueSeries(r) {
+    for (const pl of r.def.plots) {
+      if (pl.hidden || pl.level != null) continue;
+      if (r.series[pl.id]) return r.series[pl.id];
+    }
+    return null;
+  }
+  // Any in-range price. The pane hides the horizontal line, so this only anchors the API call.
+  function crosshairPrice(r, i) {
+    for (const pl of r.def.plots) {
+      if (pl.hidden || pl.level != null) continue;
+      const arr = r.out && r.out[pl.id];
+      const v = arr && arr[i];
+      if (v != null && Number.isFinite(v)) return v;
+    }
+    for (const pl of r.def.plots) {
+      const lv = levelOf(r, pl);
+      if (lv != null && Number.isFinite(lv)) return lv;
+    }
+    return 0;
+  }
   function paneHost(r) {
     const b = r.pane.el.getBoundingClientRect();
     return {
@@ -719,6 +780,22 @@ const Ind = (() => {
         ctx.restore();
       }
     },
+    paintOver(ctx, pw, ph) {
+      for (const r of list) {
+        if (!r.def.drawOver || r.inst.visible === false || r.err) continue;
+        const h = drawHelpers(r, ctx, pw, ph);
+        if (!h) continue;
+        ctx.save();
+        try { r.def.drawOver(ctx, h); }
+        catch (e) {
+          r.err = e.message;
+          console.error(e);
+          setStatus(`Lỗi vẽ indicator ${r.def.name}: ${e.message}`, true);
+          buildLegends();
+        }
+        ctx.restore();
+      }
+    },
     paintPanes() {
       for (const r of list) {
         if (!r.pane || r.err || r.inst.visible === false) continue;
@@ -779,13 +856,24 @@ const Ind = (() => {
       }
     },
     syncCrosshair(i) {
+      const hidden = document.body.classList.contains('hide-indicators');
+      const bar = !hidden && i != null && i >= 0 && i < S.end ? S.bars[i] : null;
       for (const r of list) {
         if (!r.pane) continue;
-        const pl = r.def.plots.find((p) => !p.hidden && r.series[p.id]);
-        const arr = pl && r.out && r.out[pl.id];
-        const v = i == null || !arr ? null : arr[i];
-        if (!pl || v == null || !Number.isFinite(v)) r.pane.chart.clearCrosshairPosition();
-        else r.pane.chart.setCrosshairPosition(v, S.bars[i].time, r.series[pl.id]);
+        const ch = r.pane.chart;
+        if (!bar) { ch.clearCrosshairPosition(); continue; }
+        const series = valueSeries(r);
+        if (!series) { ch.clearCrosshairPosition(); continue; }
+        try { ch.setCrosshairPosition(crosshairPrice(r, i), bar.time, series); }
+        catch (e) { ch.clearCrosshairPosition(); }
+      }
+    },
+    setChartsHidden(on) {
+      for (const r of list) {
+        const show = !on && r.inst.visible !== false;
+        for (const s of Object.values(r.series)) {
+          try { s.applyOptions({ visible: show }); } catch (e) { /* series đã bỏ */ }
+        }
       }
     },
     add(id) {
