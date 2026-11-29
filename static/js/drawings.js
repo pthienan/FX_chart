@@ -1059,6 +1059,7 @@ const Draw = (() => {
       } else if (drag.h === 'width' && pt.l > timeToLogical(d.pts[0].t)) {
         d.pts[1] = { t: pt.t, p: d.pts[0].p };
       }
+      showPosGuide(x);
       return;
     }
     if (d.type === 'rect') {
@@ -1270,8 +1271,23 @@ const Draw = (() => {
     select(hit.d);
   });
 
+  // The chart's own crosshair, parked on the price being dragged. Same thin dash as the mouse line.
+  function showPosGuide(x) {
+    const d = drag && drag.d;
+    const h = drag && drag.h;
+    const price = !d || (d.type !== 'long' && d.type !== 'short') ? null
+      : h === 'tp' ? d.tp : h === 'sl' ? d.sl : (h === 'entry' || h === 'entryP') ? d.pts[0].p : null;
+    if (price == null || !S.end) { chart.clearCrosshairPosition(); return; }
+    let l = ts().coordinateToLogical(x);
+    l = l == null ? S.end - 1 : Math.round(l);
+    if (l < 0) l = 0;
+    if (l >= S.end) l = S.end - 1;
+    chart.setCrosshairPosition(price, S.bars[l].time, candle);
+  }
+
   window.addEventListener('pointerup', () => {
     if (!drag) return;
+    chart.clearCrosshairPosition();
     if (drag.moved && drag.orig) {
       const before = geomSnap(drag.orig);
       const after = geomSnap(drag.d);
