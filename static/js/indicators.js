@@ -242,10 +242,11 @@ const Ind = (() => {
     el.innerHTML = '<div class="pane-grip" title="Kéo để đổi chiều cao. Double-click để về mặc định."></div><div class="pane-chart"></div><div class="pane-legend"></div>';
     $('panes').appendChild(el);
     const grip = el.querySelector('.pane-grip');
-    grip.addEventListener('mousedown', (e) => {
+    grip.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
       const startY = e.clientY, startH = el.offsetHeight;
       const move = (ev) => {
         const max = Math.max(80, $('charts').clientHeight - 100);
@@ -254,13 +255,13 @@ const Ind = (() => {
         inst.height = Math.round(next);
       };
       const up = () => {
-        window.removeEventListener('mousemove', move);
-        window.removeEventListener('mouseup', up);
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
         save();
         if (window.Draw) Draw.dirty();
       };
-      window.addEventListener('mousemove', move);
-      window.addEventListener('mouseup', up);
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
     });
     grip.addEventListener('dblclick', (e) => {
       e.preventDefault();
@@ -997,6 +998,7 @@ const Ind = (() => {
         showLegend(S.end - 1);
       };
     },
+    eachChart(fn) { paneCharts().forEach(fn); },
     hitPane(clientX, clientY) {
       for (const r of list) {
         if (!r.pane || r.inst.visible === false) continue;

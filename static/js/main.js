@@ -54,14 +54,22 @@ $('btn-play').addEventListener('click', togglePlay);
 $('btn-exit-replay').addEventListener('click', exitReplay);
 $('speed').addEventListener('change', () => { if (S.timer) { stopPlay(); togglePlay(); } });
 $('btn-update').addEventListener('click', updateData);
+const narrowSide = window.matchMedia('(max-width: 900px)');
+function sideHiddenNow() {
+  // A phone or iPad keeps the order panel closed until this visit opens it, so the chart stays full width.
+  if (narrowSide.matches) return sessionStorage.getItem('fxlab_side_narrow') !== 'open';
+  return localStorage.getItem('fxlab_side_hidden') === '1';
+}
 function setSideHidden(hidden) {
   document.body.classList.toggle('side-hidden', hidden);
   $('btn-side').classList.toggle('active', !hidden);
-  localStorage.setItem('fxlab_side_hidden', hidden ? '1' : '');
+  if (narrowSide.matches) sessionStorage.setItem('fxlab_side_narrow', hidden ? '' : 'open');
+  else localStorage.setItem('fxlab_side_hidden', hidden ? '1' : '');
   if (window.Account) Account.touch();
   Draw.dirty();
 }
-setSideHidden(localStorage.getItem('fxlab_side_hidden') === '1');
+setSideHidden(sideHiddenNow());
+narrowSide.addEventListener('change', () => setSideHidden(sideHiddenNow()));
 $('btn-side').addEventListener('click', () => setSideHidden(!document.body.classList.contains('side-hidden')));
 $('btn-buy').addEventListener('click', () => placeOrder('buy'));
 $('btn-sell').addEventListener('click', () => placeOrder('sell'));

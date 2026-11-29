@@ -1134,18 +1134,33 @@ const Draw = (() => {
     root.classList.toggle('cur-draw', kind === 'draw');
   }
 
-  // ------------------------------------------------------------ mouse
-  wrap.addEventListener('mousedown', (e) => {
+  // ------------------------------------------------------------ pointer (mouse, finger, pen)
+  function chartNav(on) {
+    const opt = {
+      handleScroll: !!on,
+      handleScale: { mouseWheel: !!on, pinch: !!on, axisPressedMouseMove: !!on },
+    };
+    try { chart.applyOptions(opt); } catch (e) { /* chart chưa sẵn */ }
+    if (window.Ind && Ind.eachChart) Ind.eachChart((c) => { try { c.applyOptions(opt); } catch (err) {} });
+  }
+  wrap.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('#legend .lg-row, #btn-ind-legend, #draw-props, .price-plus, #price-plus-menu')) return;
     const { x, y } = local(e);
     if (x > paneW() || y > paneH()) return;
     // preventDefault below keeps focus on the last input/select, which would swallow Delete / arrow keys.
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     if (measure && !S.tool) { measure = null; dirty(); }
-    if (S.tool) { e.preventDefault(); e.stopPropagation(); onToolClick(x, y); return; }
+    if (S.tool) {
+      e.preventDefault(); e.stopPropagation();
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+      chartNav(false);
+      onToolClick(x, y); return;
+    }
     const hit = hitTest(x, y);
     if (hit) {
       e.preventDefault(); e.stopPropagation();
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+      chartNav(false);
       select(hit.d);
       drag = {
         d: hit.d, h: hit.h, moved: false, orig: JSON.parse(JSON.stringify(hit.d)),
@@ -1156,7 +1171,7 @@ const Draw = (() => {
     if (sel) select(null);
   }, true);
 
-  $('panes').addEventListener('mousedown', (e) => {
+  $('panes').addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('.pane-grip, .lg-row, button, .price-plus')) return;
     const hit = Ind.hitPane(e.clientX, e.clientY);
     if (!hit) return;
@@ -1165,6 +1180,7 @@ const Draw = (() => {
       if (hit.price == null) return;
       e.preventDefault();
       e.stopPropagation();
+      chartNav(false);
       const d = newDrawing('hline', [{ t: 0, p: hit.price }]);
       d.pane = hit.uid;
       commit(d);
@@ -1176,6 +1192,8 @@ const Draw = (() => {
     if (!found) { if (sel && sel.pane) select(null); return; }
     e.preventDefault();
     e.stopPropagation();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    chartNav(false);
     select(found);
     drag = { d: found, h: 0, moved: false, orig: JSON.parse(JSON.stringify(found)) };
   }, true);
@@ -1198,7 +1216,7 @@ const Draw = (() => {
     select(found);
   });
 
-  window.addEventListener('mousemove', (e) => {
+  window.addEventListener('pointermove', (e) => {
     if (drag && drag.d && drag.d.pane) {
       const g = Ind.paneGeom(drag.d.pane);
       if (g && g.series) {
@@ -1252,7 +1270,7 @@ const Draw = (() => {
     select(hit.d);
   });
 
-  window.addEventListener('mouseup', () => {
+  window.addEventListener('pointerup', () => {
     if (!drag) return;
     if (drag.moved && drag.orig) {
       const before = geomSnap(drag.orig);
@@ -1263,6 +1281,7 @@ const Draw = (() => {
       }
     }
     drag = null;
+    chartNav(!S.tool);
     dirty();
   });
 
@@ -1371,6 +1390,7 @@ const Draw = (() => {
       if (S.tool === 'icon') openIconPop('place');
       else closeIconPop();
       if (S.tool) setStatus(TOOL_HELP[S.tool] || '');
+      chartNav(!S.tool);
       dirty();
     },
     escape() {
