@@ -504,7 +504,7 @@ const Ind = (() => {
   function drawHelpers(r, ctx, pw, ph) {
     const tsc = chart.timeScale(), vr = tsc.getVisibleLogicalRange();
     if (!vr) return null;
-    const x = (i) => tsc.logicalToCoordinate(i);
+    const x = (i) => logicalToX(tsc, i);
     const y = (p) => candle.priceToCoordinate(p);
     const from = Math.max(0, Math.floor(vr.from) - 1), to = Math.min(S.end - 1, Math.ceil(vr.to) + 1);
     return {
@@ -825,7 +825,7 @@ const Ind = (() => {
         g.rect(0, 0, w, h);
         g.clip();
         const tsc = r.pane.chart.timeScale();
-        const xOf = (i) => tsc.logicalToCoordinate(i);
+        const xOf = (i) => logicalToX(tsc, i);
         const yOf = (p) => series.priceToCoordinate(p);
         const vis = tsc.getVisibleLogicalRange();
         const i0 = vis ? Math.max(0, Math.floor(vis.from) - 2) : 0;

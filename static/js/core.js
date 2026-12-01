@@ -95,6 +95,17 @@ function logicalToTime(l) {
   const i = Math.floor(l);
   return Math.round(S.t[i] + (l - i) * Math.min(d, S.t[i + 1] - S.t[i]));
 }
+// This Lightweight Charts build returns 0 for any non-integer logical index, so a time that
+// falls between bars (an M15 anchor viewed on H4) would jump to the left edge. Interpolate.
+function logicalToX(scale, logical) {
+  if (logical == null || !Number.isFinite(logical)) return null;
+  const i = Math.floor(logical), frac = logical - i;
+  const x0 = scale.logicalToCoordinate(i);
+  if (!frac) return x0;
+  const x1 = scale.logicalToCoordinate(i + 1);
+  if (x0 == null || x1 == null) return x0 != null ? x0 : x1;
+  return x0 + (x1 - x0) * frac;
+}
 
 function setStatus(msg, err = false) {
   const el = $('status-msg');

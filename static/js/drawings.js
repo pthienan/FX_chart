@@ -215,7 +215,7 @@ const Draw = (() => {
   const ts = () => chart.timeScale();
   const paneW = () => ts().width();
   const paneH = () => wrap.clientHeight - ts().height();
-  const X = (t) => ts().logicalToCoordinate(timeToLogical(t));
+  const X = (t) => logicalToX(ts(), timeToLogical(t));
   const Y = (p) => candle.priceToCoordinate(p);
   function xy(pt) {
     const x = X(pt.t), y = Y(pt.p);
@@ -573,7 +573,7 @@ const Draw = (() => {
         line(g.L, g.ye, g.R, g.ye, '#9598a1', widthOf(d));
         const out = opt(d, 'outcome') ? posOutcome(d) : null;
         if (out) {
-          const xh = ts().logicalToCoordinate(out.i), yh = Y(out.price);
+          const xh = logicalToX(ts(), out.i), yh = Y(out.price);
           if (xh != null && yh != null) {
             line(g.L, g.ye, xh, yh, out.kind === 'sl' ? slC : out.kind === 'tp' ? tpC : '#d1d4dc', 1, [4, 3]);
           }
