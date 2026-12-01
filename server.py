@@ -164,6 +164,19 @@ def update(sym, tfs=None, src=None):
     return out
 
 
+def resample_h4(df):
+    """H4 opens on the New York forex clock (17, 21, 01, 05, 09, 13), like TradingView."""
+    wall = df.tz_convert("America/New_York").index.tz_localize(None)
+    hours = wall.hour
+    open_h = pd.Series(-3, index=wall)
+    for limit, value in ((1, 1), (5, 5), (9, 9), (13, 13), (17, 17), (21, 21)):
+        open_h = open_h.mask(hours >= limit, value)
+    # Add hours on the clock face, then put the zone back, so a DST jump does not slide the open.
+    opens = (wall.normalize() + pd.to_timedelta(open_h.to_numpy(), unit="h")).tz_localize(
+        "America/New_York", ambiguous=True, nonexistent="shift_forward").tz_convert("UTC")
+    return df.groupby(opens).agg(AGG).dropna().sort_index()
+
+
 def get_frame(sym, tf, src=None):
     src = src or active_source()
     if src == "oanda":
@@ -189,6 +202,8 @@ def get_frame(sym, tf, src=None):
     if tf in DERIVED:
         base, rule = DERIVED[tf]
         df = get_frame(sym, base, "yahoo")
+        if tf == "H4":
+            return resample_h4(df)
         return df.resample(rule, label="left", closed="left").agg(AGG).dropna()
     df = load_cache(sym, tf)
     if df is None:
