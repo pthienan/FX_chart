@@ -13,6 +13,7 @@ import yfinance as yf
 from flask import Flask, jsonify, request, send_from_directory
 
 import accounts
+import histdata_source
 import mt5_source
 import oanda_source
 
@@ -153,6 +154,13 @@ def update(sym, tfs=None, src=None):
                 out[tf] = 0 if old is None else len(old)
             else:
                 out[tf] = len(merge_save(sym, tf, new))
+        try:
+            filled = histdata_source.backfill(sym, load_cache, merge_save, DATA)
+            if filled:
+                out.update(filled)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[histdata] {sym}: {exc}")
+            out["histdata"] = str(exc)
     return out
 
 

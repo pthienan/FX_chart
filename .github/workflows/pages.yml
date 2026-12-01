@@ -27,7 +27,8 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Keeps merged history (Yahoo only serves ~60 days of M5/M15/M30) between runs.
+      # Keeps merged history. Yahoo only serves ~60 days of M5/M15/M30; the first
+      # build pulls about two years of M15/M30 from HistData into this cache.
       - uses: actions/cache@v4
         with:
           path: data
