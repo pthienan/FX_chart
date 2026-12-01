@@ -28,7 +28,7 @@ function chartOptions(extra = {}) {
     layout: { background: { color: THEME.bg }, textColor: THEME.text, fontSize: 12 },
     grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-    localization: { locale: 'vi-VN', timeFormatter: (time) => fmt(time) },
+    localization: { locale: 'vi-VN', timeFormatter: (time) => fmt(candleTime(time)) },
     rightPriceScale: { borderColor: THEME.border, minimumWidth: 80 },
     ...extra,
   };
@@ -77,6 +77,16 @@ function upperBound(a, x) {
   let lo = 0, hi = a.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; }
   return lo;
+}
+// The crosshair coordinate can sit inside a candle. Show that candle's open, as TradingView does.
+function candleTime(time) {
+  if (typeof time !== 'number' || !S.t.length) return time;
+  const n = S.end > 0 ? Math.min(S.end, S.t.length) : S.t.length;
+  if (n < 1) return time;
+  let i = upperBound(S.t, time) - 1;
+  if (i < 0) i = 0;
+  if (i >= n) i = n - 1;
+  return S.t[i];
 }
 const barIndexOf = (utc) => upperBound(S.t, utc) - 1;
 const countClosed = (cursor) => upperBound(S.t, cursor - TF_SEC[S.tf]);
@@ -163,6 +173,10 @@ function showLegend(i) {
 }
 chart.subscribeCrosshairMove((param) => {
   let i = param.logical != null ? Math.round(param.logical) : S.end - 1;
+  if (typeof param.time === 'number') {
+    const j = barIndexOf(candleTime(param.time));
+    if (j >= 0) i = j;
+  }
   if (i < 0 || i >= S.end) i = S.end - 1;
   showLegend(i);
   Ind.syncCrosshair(param.time != null ? i : null);
