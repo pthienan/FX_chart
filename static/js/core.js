@@ -84,12 +84,14 @@ function candleTime(time) {
   const n = S.end > 0 ? Math.min(S.end, S.t.length) : S.t.length;
   if (n < 1) return time;
   let i = upperBound(S.t, time) - 1;
-  if (i < 0 || i >= n) return time;
+  if (i < 0) return time;
+  if (i >= n) i = n - 1;
   const open = S.t[i];
   const span = i + 1 < n ? S.t[i + 1] - open : (TF_SEC[S.tf] || 0);
-  // Past this candle's close, keep the coordinate. The blank margin is not another copy of the open.
-  if (span > 0 && time >= open + span) return time;
-  return open;
+  if (!(span > 0) || time < open + span) return open;
+  // The clock is still inside the live candle, so the blank margin is that candle, not a future one.
+  if (i === n - 1 && Date.now() / 1000 < open + span) return open;
+  return time;
 }
 const barIndexOf = (utc) => upperBound(S.t, utc) - 1;
 const countClosed = (cursor) => upperBound(S.t, cursor - TF_SEC[S.tf]);
