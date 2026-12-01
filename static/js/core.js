@@ -78,20 +78,21 @@ function upperBound(a, x) {
   while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; }
   return lo;
 }
-// The crosshair coordinate can sit inside a candle. Show that candle's open, as TradingView does.
+// Chart bars store UTC+tz so the axis shows Vietnam hours. Convert back before matching S.t.
 function candleTime(time) {
   if (typeof time !== 'number' || !S.t.length) return time;
+  const raw = time - S.tz * 3600;
   const n = S.end > 0 ? Math.min(S.end, S.t.length) : S.t.length;
   if (n < 1) return time;
-  let i = upperBound(S.t, time) - 1;
-  if (i < 0) return time;
+  let i = upperBound(S.t, raw) - 1;
+  if (i < 0) return S.t[0];
   if (i >= n) i = n - 1;
   const open = S.t[i];
   const span = i + 1 < n ? S.t[i + 1] - open : (TF_SEC[S.tf] || 0);
-  if (!(span > 0) || time < open + span) return open;
-  // The clock is still inside the live candle, so the blank margin is that candle, not a future one.
+  if (!(span > 0) || raw < open + span) return open;
+  // Live candle: keep its open while the clock is still inside that bar.
   if (i === n - 1 && Date.now() / 1000 < open + span) return open;
-  return time;
+  return raw;
 }
 const barIndexOf = (utc) => upperBound(S.t, utc) - 1;
 const countClosed = (cursor) => upperBound(S.t, cursor - TF_SEC[S.tf]);
@@ -178,34 +179,31 @@ function showLegend(i) {
 }
 chart.subscribeCrosshairMove((param) => {
   let i = param.logical != null ? Math.round(param.logical) : S.end - 1;
-  if (typeof param.time === 'number') {
-    const snapped = candleTime(param.time);
-    if (snapped !== param.time) {
-      const j = barIndexOf(snapped);
-      if (j >= 0) i = j;
-    }
-  }
   if (i < 0 || i >= S.end) i = S.end - 1;
   showLegend(i);
   Ind.syncCrosshair(param.time != null ? i : null);
 });
 
 // ---------------------------------------------------------------- data loading
+let loadSeq = 0;
 async function loadData(tf, cursor) {
-  setStatus(`Đang tải ${S.symbol} ${tf}...`);
+  const seq = ++loadSeq;
+  const sym = S.symbol;
+  setStatus(`Đang tải ${sym} ${tf}...`);
   let j;
   try {
     const r = STATIC_SITE
-      ? await fetch(`/api/candles/${S.symbol}_${tf}.json`, { cache: 'no-cache' })
-      : await fetch(`/api/candles?symbol=${S.symbol}&tf=${tf}`);
-    if (STATIC_SITE && !r.ok) throw new Error(`chưa có dữ liệu ${S.symbol} ${tf} trên web`);
+      ? await fetch(`/api/candles/${sym}_${tf}.json`, { cache: 'no-cache' })
+      : await fetch(`/api/candles?symbol=${sym}&tf=${tf}`);
+    if (STATIC_SITE && !r.ok) throw new Error(`chưa có dữ liệu ${sym} ${tf} trên web`);
     j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
   } catch (e) {
-    setStatus(`Lỗi tải dữ liệu: ${e.message}`, true);
+    if (seq === loadSeq) setStatus(`Lỗi tải dữ liệu: ${e.message}`, true);
     return false;
   }
-  if (!j.data.length) { setStatus(`Không có dữ liệu ${S.symbol} ${tf}`, true); return false; }
+  if (seq !== loadSeq || S.symbol !== sym) return false;
+  if (!j.data.length) { setStatus(`Không có dữ liệu ${sym} ${tf}`, true); return false; }
   const replayAt = S.replay && cursor != null;
   if (replayAt && j.data[0][0] + TF_SEC[tf] > cursor) {
     setStatus(`Khung ${tf} chỉ có dữ liệu từ ${fmt(j.data[0][0])}, không có tại thời điểm replay ${fmt(cursor)}.`, true);
@@ -221,7 +219,7 @@ async function loadData(tf, cursor) {
   S.end = replayAt ? Math.max(1, countClosed(cursor)) : S.bars.length;
   if (window.renderTfs) renderTfs();
   render(true);
-  setStatus(`${S.symbol} ${tf}: ${S.bars.length} nến, ${fmt(S.t[0])} → ${fmt(S.t[S.t.length - 1])} · nguồn: ${S.source}`);
+  setStatus(`${sym} ${tf}: ${S.bars.length} nến, ${fmt(S.t[0])} → ${fmt(S.t[S.t.length - 1])} · nguồn: ${S.source}`);
   return true;
 }
 
@@ -256,10 +254,14 @@ async function openSymbol(sym) {
   S.journalLoaded = true;
   Draw.reset();
   writeSettingsUI();
-  if (!(await loadData(st.tf || 'H1', S.replay ? st.cursor : null)) && S.replay) {
+  // Keep the open timeframe when switching symbols (TradingView). Only the first
+  // load of a session falls back to that symbol's saved tf / H1.
+  const tf = (S.end > 0 && S.tf) || st.tf || 'H1';
+  if (!(await loadData(tf, S.replay ? st.cursor : null)) && S.replay) {
     S.replay = false;
-    await loadData('H1', null);
+    await loadData(tf, null);
   }
+  save();
 }
 
 async function updateData() {
