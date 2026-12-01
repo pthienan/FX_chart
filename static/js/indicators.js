@@ -290,12 +290,52 @@ const Ind = (() => {
   }
   chart.timeScale().subscribeVisibleLogicalRangeChange((r) => syncFrom(chart, r));
 
+  function applyPaneBox(inst, el) {
+    el.classList.toggle('collapsed', !!inst.collapsed);
+    if (inst.collapsed) {
+      el.style.height = '';
+      el.title = 'Double-click để mở lại';
+    } else {
+      el.removeAttribute('title');
+      if (inst.height >= 48) el.style.height = inst.height + 'px';
+      else el.style.height = '';
+    }
+  }
+  function layoutPanes() {
+    syncPanes();
+    requestAnimationFrame(() => syncPanes());
+  }
+  function collapsePaneInst(inst, el) {
+    if (!el || inst.collapsed) return;
+    const h = Math.round(el.offsetHeight);
+    if (h >= 48) inst.height = h;
+    inst.collapsed = true;
+    applyPaneBox(inst, el);
+  }
+  function expandPaneInst(inst, el) {
+    if (!el || !inst.collapsed) return;
+    inst.collapsed = false;
+    applyPaneBox(inst, el);
+  }
+  function toggleSubPanes() {
+    const panes = list.filter((r) => r.pane);
+    if (!panes.length) return false;
+    const anyOpen = panes.some((r) => !r.inst.collapsed);
+    for (const r of panes) {
+      if (anyOpen) collapsePaneInst(r.inst, r.pane.el);
+      else expandPaneInst(r.inst, r.pane.el);
+    }
+    save();
+    layoutPanes();
+    return true;
+  }
+
   function createPane(inst) {
     const el = document.createElement('div');
     el.className = 'pane';
     el.dataset.uid = inst.uid;
-    if (inst.height >= 48) el.style.height = inst.height + 'px';
-    el.innerHTML = '<div class="pane-grip" title="Kéo để đổi chiều cao. Double-click để về mặc định."></div><div class="pane-chart"></div><div class="pane-legend"></div>';
+    applyPaneBox(inst, el);
+    el.innerHTML = '<div class="pane-grip" title="Kéo để đổi chiều cao. Double-click để về mặc định. Khi thu nhỏ, double-click để mở lại."></div><div class="pane-chart"></div><div class="pane-legend"></div>';
     $('panes').appendChild(el);
     const grip = el.querySelector('.pane-grip');
     grip.addEventListener('pointerdown', (e) => {
@@ -307,6 +347,11 @@ const Ind = (() => {
       const move = (ev) => {
         const max = Math.max(80, $('charts').clientHeight - 100);
         const next = Math.max(48, Math.min(max, startH + (startY - ev.clientY)));
+        if (inst.collapsed) {
+          inst.collapsed = false;
+          el.classList.remove('collapsed');
+          el.removeAttribute('title');
+        }
         el.style.height = next + 'px';
         inst.height = Math.round(next);
       };
@@ -314,7 +359,7 @@ const Ind = (() => {
         grip.removeEventListener('pointermove', move);
         grip.removeEventListener('pointerup', up);
         save();
-        if (window.Draw) Draw.dirty();
+        layoutPanes();
       };
       grip.addEventListener('pointermove', move);
       grip.addEventListener('pointerup', up);
@@ -322,10 +367,23 @@ const Ind = (() => {
     grip.addEventListener('dblclick', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      el.style.height = '';
-      delete inst.height;
+      if (inst.collapsed) expandPaneInst(inst, el);
+      else {
+        el.style.height = '';
+        delete inst.height;
+      }
       save();
+      layoutPanes();
     });
+    el.addEventListener('dblclick', (e) => {
+      if (!inst.collapsed || S.tool) return;
+      if (e.target.closest('button, .pane-grip')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      expandPaneInst(inst, el);
+      save();
+      layoutPanes();
+    }, true);
     // TradingView fits the pane to the line, then shows a few round ticks (30, 40, 50, 60) plus one value.
     const c = LightweightCharts.createChart(el.querySelector('.pane-chart'), chartOptions({
       rightPriceScale: { borderColor: THEME.border, minimumWidth: 80, scaleMargins: { top: 0.08, bottom: 0.08 } },
@@ -1114,6 +1172,7 @@ const Ind = (() => {
         showLegend(S.end - 1);
       };
     },
+    toggleSubPanes,
     eachChart(fn) { paneCharts().forEach(fn); },
     hitPane(clientX, clientY) {
       for (const r of list) {
@@ -1155,4 +1214,5 @@ $('btn-ind-legend').addEventListener('click', (e) => {
   e.stopPropagation();
   localStorage.setItem(IND_LEGEND_KEY, document.body.classList.contains('hide-ind-legend') ? '0' : '1');
   applyIndLegend();
+  if (window.Account) Account.touch();
 });

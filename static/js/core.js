@@ -28,6 +28,7 @@ function chartOptions(extra = {}) {
     layout: { background: { color: THEME.bg }, textColor: THEME.text, fontSize: 12 },
     grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    localization: { locale: 'vi-VN', timeFormatter: (time) => fmt(time) },
     rightPriceScale: { borderColor: THEME.border, minimumWidth: 80 },
     ...extra,
   };
@@ -59,7 +60,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 function fmt(utc) {
   if (utc == null) return '—';
-  return new Date((utc + S.tz * 3600) * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  const p = (n) => String(n).padStart(2, '0');
+  if (typeof utc === 'object') {
+    const date = `${p(utc.day)}/${p(utc.month)}/${utc.year}`;
+    return utc.hours == null ? date : `${date} ${p(utc.hours)}:${p(utc.minutes || 0)}`;
+  }
+  const d = new Date((utc + S.tz * 3600) * 1000);
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 function durText(sec) {
   sec = Math.abs(Math.trunc(sec));

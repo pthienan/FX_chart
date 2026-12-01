@@ -63,7 +63,7 @@ def _write(path, data):
 def _check_profile(profile):
     if not isinstance(profile, dict):
         raise AuthError("Nhật ký không hợp lệ")
-    allowed = {"symbol", "tz", "sideHidden", "indicators", "drawDefaults", "symbols", "tfPins", "userScripts"}
+    allowed = {"symbol", "tz", "sideHidden", "indLegendHidden", "indicators", "drawDefaults", "symbols", "tfPins", "userScripts"}
     if set(profile) - allowed:
         raise AuthError("Nhật ký không hợp lệ")
     pins = profile.get("tfPins")
@@ -90,6 +90,8 @@ def _check_profile(profile):
     if profile.get("indicators") is not None and not isinstance(profile.get("indicators"), list):
         raise AuthError("Nhật ký không hợp lệ")
     if profile.get("drawDefaults") is not None and not isinstance(profile.get("drawDefaults"), dict):
+        raise AuthError("Nhật ký không hợp lệ")
+    if profile.get("indLegendHidden") is not None and not isinstance(profile.get("indLegendHidden"), bool):
         raise AuthError("Nhật ký không hợp lệ")
     if len(json.dumps(profile)) > MAX_PROFILE:
         raise AuthError("Nhật ký quá lớn", 413)

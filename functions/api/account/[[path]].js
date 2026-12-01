@@ -53,7 +53,7 @@ async function hashPassword(password, salt) {
 
 function checkProfile(profile) {
   if (!profile || typeof profile !== "object" || Array.isArray(profile)) return "Nhật ký không hợp lệ";
-  const allowed = new Set(["symbol", "tz", "sideHidden", "indicators", "drawDefaults", "symbols", "tfPins", "userScripts"]);
+  const allowed = new Set(["symbol", "tz", "sideHidden", "indLegendHidden", "indicators", "drawDefaults", "symbols", "tfPins", "userScripts"]);
   for (const key of Object.keys(profile)) if (!allowed.has(key)) return "Nhật ký không hợp lệ";
   const tfOk = new Set(["M5", "M15", "M30", "H1", "H4", "D1", "W1"]);
   if (profile.tfPins != null && (!Array.isArray(profile.tfPins) || profile.tfPins.some((tf) => !tfOk.has(tf)))) return "Nhật ký không hợp lệ";
@@ -73,6 +73,7 @@ function checkProfile(profile) {
   }
   if (profile.indicators != null && !Array.isArray(profile.indicators)) return "Nhật ký không hợp lệ";
   if (profile.drawDefaults != null && (typeof profile.drawDefaults !== "object" || Array.isArray(profile.drawDefaults))) return "Nhật ký không hợp lệ";
+  if (profile.indLegendHidden != null && typeof profile.indLegendHidden !== "boolean") return "Nhật ký không hợp lệ";
   if (JSON.stringify(profile).length > MAX_PROFILE) return "Nhật ký quá lớn";
   return "";
 }

@@ -1297,6 +1297,8 @@ const Draw = (() => {
   }, true);
 
   $('panes').addEventListener('dblclick', (e) => {
+    const paneEl = e.target.closest('.pane');
+    if (paneEl && paneEl.classList.contains('collapsed')) return;
     if (S.tool || e.target.closest('.pane-grip, .lg-row')) return;
     const found = hitPaneLine(Ind.hitPane(e.clientX, e.clientY));
     if (!found) return;
@@ -1353,11 +1355,20 @@ const Draw = (() => {
 
   wrap.addEventListener('dblclick', (e) => {
     const { x, y } = local(e);
-    const hit = !S.tool && x <= paneW() && y <= paneH() ? hitTest(x, y) : null;
-    if (!hit) return;
-    e.preventDefault(); e.stopPropagation();
-    select(hit.d);
-    openSettings(hit.d);
+    const onPlot = x >= 0 && y >= 0 && x <= paneW() && y <= paneH();
+    const hit = onPlot && !S.tool ? hitTest(x, y) : null;
+    if (hit) {
+      e.preventDefault(); e.stopPropagation();
+      select(hit.d);
+      openSettings(hit.d);
+      return;
+    }
+    if (!onPlot || S.tool) return;
+    if (e.target.closest('#legend, #draw-props, button, .price-plus, #price-plus-menu')) return;
+    if (typeof Ind !== 'undefined' && Ind.toggleSubPanes && Ind.toggleSubPanes()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }, true);
 
   wrap.addEventListener('contextmenu', (e) => {

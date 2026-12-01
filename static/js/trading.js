@@ -291,7 +291,7 @@ function renderStats() {
   $('history').innerHTML = !c.length ? '<div class="muted">Chưa có lệnh đóng.</div>' :
     '<table><tr><th>#</th><th>Mở</th><th>Vào</th><th>Ra</th><th>Pip</th><th>$</th><th>R</th><th>Lý do</th></tr>' +
     [...c].reverse().map((p) => `<tr>
-      <td class="${p.side}">${p.id} ${p.side === 'buy' ? 'B' : 'S'}</td><td class="muted">${fmt(p.openT).slice(2)}</td>
+      <td class="${p.side}">${p.id} ${p.side === 'buy' ? 'B' : 'S'}</td><td class="muted">${fmt(p.openT)}</td>
       <td>${fmtPrice(p.entry)}</td><td>${fmtPrice(p.exit)}</td>
       <td class="${p.pips >= 0 ? 'pos' : 'neg'}">${sign(p.pips)}</td><td class="${p.pnl >= 0 ? 'pos' : 'neg'}">${p.pnl.toFixed(0)}</td>
       <td>${sign(p.r, 2)}</td><td class="muted">${p.reason}</td></tr>`).join('') + '</table>';

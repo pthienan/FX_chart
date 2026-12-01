@@ -14,7 +14,7 @@ FX.indicator({
   id: 'kim_sessions_ema_engulfing',
   name: 'Kim - Sessions + EMA + Engulfing',
   shortName: () => 'Kim - Sessions + EMA + Engulfing',
-  description: 'EMA 50/100/200, tô màu nến Engulfing, vùng phiên NY/London/Tokyo/Sydney, chia ngày, 2 Keltner Channel',
+  description: 'EMA 50/100/200, tô màu nến Engulfing, vùng phiên NY/London/Tokyo/Sydney, chia ngày và tháng, 2 Keltner Channel',
   pane: 'main',
   params: [
     { group: 'EMA', id: 'ema1', label: 'EMA 1', type: 'number', default: 50, min: 1 },
@@ -37,6 +37,7 @@ FX.indicator({
     { group: 'Phiên & chia ngày', id: 'outline', label: 'Viền vùng', type: 'bool', default: true },
     { group: 'Phiên & chia ngày', id: 'labels', label: 'Tên phiên', type: 'bool', default: true },
     { group: 'Phiên & chia ngày', id: 'dayDiv', label: 'Đường chia ngày', type: 'bool', default: true },
+    { group: 'Phiên & chia ngày', id: 'monthDiv', label: 'Đường chia tháng', type: 'bool', default: true },
 
     { group: 'Keltner Channel 1', id: 'kc1Show', label: 'Hiện', type: 'bool', default: true },
     { group: 'Keltner Channel 1', id: 'kc1Len', label: 'Chu kỳ', type: 'number', default: 20, min: 1 },
@@ -155,6 +156,22 @@ FX.indicator({
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h.height); ctx.stroke();
         ctx.setLineDash([]);
         h.text(KIM_DAYS[new Date((h.t[i] + off) * 1000).getUTCDay()], x, 24, '#787b86', 'center', 'top', '10px -apple-system, "Segoe UI", Roboto, Arial, sans-serif');
+      }
+    }
+
+    if (p.monthDiv) {
+      const monthOf = (utc) => {
+        const d = new Date((utc + off) * 1000);
+        return d.getUTCFullYear() * 12 + d.getUTCMonth();
+      };
+      ctx.strokeStyle = '#d1d4dc'; ctx.lineWidth = 1;
+      for (let i = Math.max(1, h.from); i <= h.to; i++) {
+        if (monthOf(h.t[i]) === monthOf(h.t[i - 1])) continue;
+        const x = h.x(i);
+        if (x == null) continue;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h.height); ctx.stroke();
+        const d = new Date((h.t[i] + off) * 1000);
+        h.text(`${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`, x, 8, '#d1d4dc', 'center', 'top', 'bold 11px -apple-system, "Segoe UI", Roboto, Arial, sans-serif');
       }
     }
   },

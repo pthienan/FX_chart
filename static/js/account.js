@@ -53,12 +53,16 @@ const Account = (() => {
   }
 
   function applyProfile(profile) {
+    const legendHidden = typeof profile.indLegendHidden === 'boolean'
+      ? profile.indLegendHidden
+      : localStorage.getItem('fxlab_ind_legend_hidden') === '1';
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && key.startsWith('fxlab_')) keys.push(key);
     }
     for (const key of keys) localStorage.removeItem(key);
+    localStorage.setItem('fxlab_ind_legend_hidden', legendHidden ? '1' : '0');
     if (profile.symbol) localStorage.setItem('fxlab_symbol', profile.symbol);
     if (profile.tz != null && profile.tz !== '') localStorage.setItem('fxlab_tz', String(profile.tz));
     localStorage.setItem('fxlab_side_hidden', profile.sideHidden ? '1' : '');

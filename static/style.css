@@ -107,6 +107,14 @@ body.hide-ind-legend .pane-legend { display: none; }
 
 #panes { display: flex; flex-direction: column; }
 .pane { height: 130px; position: relative; border-top: 1px solid #2a2e39; }
+.pane.collapsed { height: 32px; min-height: 32px; flex-shrink: 0; }
+.pane.collapsed .pane-chart,
+.pane.collapsed .pane-draw,
+.pane.collapsed .pine-draw { visibility: hidden; pointer-events: none; }
+.pane.collapsed .price-plus { display: none; }
+.pane.collapsed .lg-row { margin-top: 0; }
+.pane.collapsed .pane-legend { max-width: calc(100% - 16px); overflow: hidden; }
+body.hide-ind-legend .pane.collapsed .pane-legend { display: block; }
 .pane-grip { position: absolute; left: 0; right: 0; top: -7px; height: 14px; z-index: 6; cursor: ns-resize; }
 .pane-grip:hover { background: #2962ff88; }
 .pane .pane-chart { position: absolute; inset: 0; z-index: 1; }
