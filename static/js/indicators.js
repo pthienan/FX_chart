@@ -267,6 +267,27 @@ const Ind = (() => {
     for (const c of [chart, ...paneCharts()]) if (c !== src) c.timeScale().setVisibleLogicalRange(range);
     syncing = false;
   }
+  // setData scrolls a chart back to the newest bar. Adding RSI (or any series) must not do that.
+  let holdingView = false;
+  function holdView(fn) {
+    if (holdingView) { fn(); return; }
+    const range = chart.timeScale().getVisibleLogicalRange();
+    holdingView = true;
+    const was = syncing;
+    syncing = true;
+    try { fn(); }
+    finally { syncing = was; holdingView = false; }
+    if (!range) return;
+    const restore = () => {
+      const prev = syncing;
+      syncing = true;
+      try { chart.timeScale().setVisibleLogicalRange(range); } catch (e) { /* scale chưa đo */ }
+      syncing = prev;
+      syncPanes();
+    };
+    restore();
+    requestAnimationFrame(restore);
+  }
   chart.timeScale().subscribeVisibleLogicalRangeChange((r) => syncFrom(chart, r));
 
   function createPane(inst) {
@@ -496,8 +517,10 @@ const Ind = (() => {
 
   function changed() {
     if (!S.bars.length) return;
-    refreshCandles();
-    refreshTradeVisuals();
+    holdView(() => {
+      refreshCandles();
+      refreshTradeVisuals();
+    });
     Draw.dirty();
   }
 
@@ -539,10 +562,13 @@ const Ind = (() => {
 
   function rebuild(r) {
     const idx = list.indexOf(r);
-    destroyRuntime(r);
-    const nr = createRuntime(r.inst);
-    list[idx] = nr;
-    if (S.bars.length) { compute(nr, nr.def.recompute ? S.bars.slice(0, S.end) : S.bars); setAll(nr); }
+    let nr = null;
+    holdView(() => {
+      destroyRuntime(r);
+      nr = createRuntime(r.inst);
+      list[idx] = nr;
+      if (S.bars.length) { compute(nr, nr.def.recompute ? S.bars.slice(0, S.end) : S.bars); setAll(nr); }
+    });
     return nr;
   }
 
@@ -881,9 +907,11 @@ const Ind = (() => {
       if (!def) return;
       const inst = { uid: uidSeq++, id, params: defaults(def), colors: {}, visible: true };
       insts.push(inst);
-      const r = createRuntime(inst);
-      list.push(r);
-      if (S.bars.length) { compute(r, def.recompute ? S.bars.slice(0, S.end) : S.bars); setAll(r); }
+      holdView(() => {
+        const r = createRuntime(inst);
+        list.push(r);
+        if (S.bars.length) { compute(r, def.recompute ? S.bars.slice(0, S.end) : S.bars); setAll(r); }
+      });
       buildLegends(); save(); changed();
       showLegend(S.end - 1);
     },
