@@ -84,9 +84,12 @@ function candleTime(time) {
   const n = S.end > 0 ? Math.min(S.end, S.t.length) : S.t.length;
   if (n < 1) return time;
   let i = upperBound(S.t, time) - 1;
-  if (i < 0) i = 0;
-  if (i >= n) i = n - 1;
-  return S.t[i];
+  if (i < 0 || i >= n) return time;
+  const open = S.t[i];
+  const span = i + 1 < n ? S.t[i + 1] - open : (TF_SEC[S.tf] || 0);
+  // Past this candle's close, keep the coordinate. The blank margin is not another copy of the open.
+  if (span > 0 && time >= open + span) return time;
+  return open;
 }
 const barIndexOf = (utc) => upperBound(S.t, utc) - 1;
 const countClosed = (cursor) => upperBound(S.t, cursor - TF_SEC[S.tf]);
@@ -174,8 +177,11 @@ function showLegend(i) {
 chart.subscribeCrosshairMove((param) => {
   let i = param.logical != null ? Math.round(param.logical) : S.end - 1;
   if (typeof param.time === 'number') {
-    const j = barIndexOf(candleTime(param.time));
-    if (j >= 0) i = j;
+    const snapped = candleTime(param.time);
+    if (snapped !== param.time) {
+      const j = barIndexOf(snapped);
+      if (j >= 0) i = j;
+    }
   }
   if (i < 0 || i >= S.end) i = S.end - 1;
   showLegend(i);
